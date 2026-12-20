@@ -1,0 +1,46 @@
+name: Build osu! iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install iOS workload
+        run: dotnet workload install ios
+
+      - name: Build osu! iOS (.app)
+        run: |
+          dotnet publish osu.iOS/osu.iOS.csproj \
+            -f net8.0-ios \
+            -r ios-arm64 \
+            -c Release \
+            -p:ArchiveOnBuild=false \
+            -p:EnableCodeSigning=false \
+            -p:CodesignKey="" \
+            -p:CodesignProvision="" \
+            -o ./publish
+
+      - name: Package .app into Unsigned .ipa
+        run: |
+          mkdir -p Payload
+          cp -r ./publish/osu.iOS.app Payload/
+          zip -r osu.iOS.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: osu-iOS-ipa
+          path: osu.iOS.ipa
